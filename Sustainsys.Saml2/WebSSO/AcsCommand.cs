@@ -112,7 +112,7 @@ namespace Sustainsys.Saml2.WebSso
             // When SP-Initiated
             if (storedRequestState != null)
             {
-                return storedRequestState.ReturnUrl ?? options.SPOptions.ReturnUrl;
+                return storedRequestState.ReturnUrl ?? options.SPOptions.ReturnUrl ?? new Uri(storedRequestState.RelayData["RedirectUri"]);
 
             }
             else
@@ -155,10 +155,6 @@ namespace Sustainsys.Saml2.WebSso
                 if (storedRequestState == null)
                 {
                     throw new ConfigurationErrorsException(UnsolicitedMissingReturnUrlMessage);
-                }
-                if (storedRequestState.ReturnUrl == null)
-                {
-                    throw new ConfigurationErrorsException(SpInitiatedMissingReturnUrl);
                 }
             }
 

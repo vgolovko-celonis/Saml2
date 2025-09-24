@@ -84,7 +84,17 @@ namespace Sustainsys.Saml2.Metadata
             bool validateCertificate,
             string minIncomingSigningAlgorithm)
         {
-            if(PathHelper.IsWebRootRelative(metadataLocation))
+            const string dataProtocol = "data:text/xml;base64,";
+
+            if (metadataLocation?.StartsWith(dataProtocol, StringComparison.OrdinalIgnoreCase) ?? false)
+            {
+                using (var memStream = new MemoryStream(Convert.FromBase64String(metadataLocation.Substring(dataProtocol.Length))))
+                {
+                    return Load(memStream, signingKeys, validateCertificate, minIncomingSigningAlgorithm);
+                }
+            }
+
+            if (PathHelper.IsWebRootRelative(metadataLocation))
             {
                 metadataLocation = PathHelper.MapPath(metadataLocation);
             }
@@ -103,20 +113,8 @@ namespace Sustainsys.Saml2.Metadata
 				}
 				// System.Diagnostics.Debug.WriteLine(Encoding.UTF8.GetString(ms.ToArray()));
 				ms.Position = 0;
-                var reader = XmlDictionaryReader.CreateTextReader(
-                    ms,
-                    XmlDictionaryReaderQuotas.Max);
 
-                if(signingKeys != null)
-                {
-                    reader = ValidateSignature(
-                        reader,
-                        signingKeys,
-                        validateCertificate,
-                        minIncomingSigningAlgorithm);
-                }
-
-                return Load(reader);
+                return Load(ms, signingKeys, validateCertificate, minIncomingSigningAlgorithm);
             }
         }
 
@@ -140,6 +138,31 @@ namespace Sustainsys.Saml2.Metadata
 
             return XmlDictionaryReader.CreateDictionaryReader(
                 new XmlNodeReader(xmlDoc));
+        }
+
+        internal static MetadataBase Load(
+            MemoryStream ms,
+            IEnumerable<SecurityKeyIdentifierClause> signingKeys,
+            bool validateCertificate,
+            string minIncomingSigningAlgorithm)
+        {
+            var reader = XmlDictionaryReader.CreateTextReader(
+                ms,
+                XmlDictionaryReaderQuotas.Max);
+
+            if (signingKeys != null)
+            {
+                reader = ValidateSignature(
+                    reader,
+                    signingKeys,
+                    validateCertificate,
+                    minIncomingSigningAlgorithm);
+            }
+
+            using (reader)
+            {
+                return Load(reader);
+            }
         }
 
         internal static MetadataBase Load(XmlDictionaryReader reader)
